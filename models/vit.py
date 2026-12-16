@@ -48,8 +48,10 @@ class FeedForward(nn.Module):
 
 
 class Attention(nn.Module):
-    def __init__(self, dim, num_patches, heads = 8, dim_head = 64, dropout = 0., is_LSA=False):
+    def __init__(self, dim, num_patches, heads = 8, dim_head = 64, dropout = 0., is_T=False, is_M=False):
+        # LSA = is_T (temperatura) + is_M (maschera diagonale)
         super().__init__()
+        self.is_T = is_T
         inner_dim = dim_head *  heads
         project_out = not (heads == 1 and dim_head == dim)
         self.num_patches = num_patches
@@ -65,8 +67,10 @@ class Attention(nn.Module):
             nn.Dropout(dropout)
         ) if project_out else nn.Identity()
             
-        if is_LSA:
-            self.scale = nn.Parameter(self.scale*torch.ones(heads))    
+        if is_T:
+            self.scale = nn.Parameter(self.scale*torch.ones(heads))
+
+        if is_M:
             self.mask = torch.eye(self.num_patches+1, self.num_patches+1)
             self.mask = torch.nonzero((self.mask == 1), as_tuple=False)
         else:
@@ -77,12 +81,13 @@ class Attention(nn.Module):
         qkv = self.to_qkv(x).chunk(3, dim = -1)
         q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h = h), qkv)
 
-        if self.mask is None:
-            dots = einsum('b h i d, b h j d -> b h i j', q, k) * self.scale
-        
-        else:
-            scale = self.scale
-            dots = torch.mul(einsum('b h i d, b h j d -> b h i j', q, k), scale.unsqueeze(0).unsqueeze(-1).unsqueeze(-1).expand((b, h, 1, 1)))
+        scale = self.scale
+        if self.is_T:
+            scale = scale.view(1, h, 1, 1)   # una temperatura per ogni head
+
+        dots = einsum('b h i d, b h j d -> b h i j', q, k) * scale
+
+        if self.mask is not None:            # esclude la diagonale
             dots[:, :, self.mask[:, 0], self.mask[:, 1]] = -987654321
 
         attn = self.attend(dots)
@@ -101,14 +106,14 @@ class Attention(nn.Module):
 
 
 class Transformer(nn.Module):
-    def __init__(self, dim, num_patches, depth, heads, dim_head, mlp_dim_ratio, dropout = 0., stochastic_depth=0., is_LSA=False):
+    def __init__(self, dim, num_patches, depth, heads, dim_head, mlp_dim_ratio, dropout = 0., stochastic_depth=0., is_T=False, is_M=False):
         super().__init__()
         self.layers = nn.ModuleList([])
         self.scale = {}
 
         for i in range(depth):
             self.layers.append(nn.ModuleList([
-                PreNorm(num_patches, dim, Attention(dim, num_patches, heads = heads, dim_head = dim_head, dropout = dropout, is_LSA=is_LSA)),
+                PreNorm(num_patches, dim, Attention(dim, num_patches, heads = heads, dim_head = dim_head, dropout = dropout, is_T=is_T, is_M=is_M)),
                 PreNorm(num_patches, dim, FeedForward(dim, num_patches, dim * mlp_dim_ratio, dropout = dropout))
             ]))            
         self.drop_path = DropPath(stochastic_depth) if stochastic_depth > 0 else nn.Identity()
@@ -122,7 +127,7 @@ class Transformer(nn.Module):
 
 class ViT(nn.Module):
     def __init__(self, *, img_size, patch_size, num_classes, dim, depth, heads, mlp_dim_ratio, channels = 3, 
-                 dim_head = 16, dropout = 0., emb_dropout = 0., stochastic_depth=0.,is_LSA=False, is_SPT=False):
+                 dim_head = 16, dropout = 0., emb_dropout = 0., stochastic_depth=0., is_T=False, is_M=False, is_SPT=False):
         super().__init__()
         image_height, image_width = pair(img_size)
         patch_height, patch_width = pair(patch_size)
@@ -145,7 +150,7 @@ class ViT(nn.Module):
         self.cls_token = nn.Parameter(torch.randn(1, 1, self.dim))
         self.dropout = nn.Dropout(emb_dropout)
         self.transformer = Transformer(self.dim, self.num_patches, depth, heads, dim_head, mlp_dim_ratio, dropout, 
-                                       stochastic_depth, is_LSA=is_LSA)
+                                       stochastic_depth, is_T=is_T, is_M=is_M)
 
         self.mlp_head = nn.Sequential(
             nn.LayerNorm(self.dim),
