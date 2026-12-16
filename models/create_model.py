@@ -3,13 +3,15 @@ from .cait import CaiT
 from .pit import PiT
 from .swin import SwinTransformer
 from .t2t import T2T_ViT
+from .resnet import ResNet56
 
 def create_model(img_size, n_classes, args):
     if args.model == 'vit':
         patch_size = 4 if img_size == 32 else 8
         model = ViT(img_size=img_size, patch_size = patch_size, num_classes=n_classes, dim=192, 
                     mlp_dim_ratio=2, depth=9, heads=12, dim_head=192//12,
-                    stochastic_depth=args.sd, is_SPT=args.is_SPT, is_LSA=args.is_LSA)
+                    stochastic_depth=args.sd, is_SPT=args.is_SPT,
+                    is_T=args.is_LSA or args.is_T, is_M=args.is_LSA or args.is_M)
 
     elif args.model == 'cait':       
         patch_size = 4 if img_size == 32 else 8
@@ -41,4 +43,7 @@ def create_model(img_size, n_classes, args):
                                 patch_size=patch_size, mlp_ratio=mlp_ratio, depths=depths, num_heads=num_heads, num_classes=n_classes, 
                                 is_SPT=args.is_SPT, is_LSA=args.is_LSA)
         
+    elif args.model == 'resnet56':
+        model = ResNet56(n_classes)
+
     return model

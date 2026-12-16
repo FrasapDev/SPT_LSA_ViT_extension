@@ -26,7 +26,7 @@ import warnings
 warnings.filterwarnings("ignore", category=Warning)
 
 best_acc1 = 0
-MODELS = ['vit', 'swin', 'pit', 'cait', 't2t']
+MODELS = ['vit', 'swin', 'pit', 'cait', 't2t', 'resnet56']
 
 
 def init_parser():
@@ -106,6 +106,10 @@ def init_parser():
     parser.add_argument('--is_LSA', action='store_true', help='Locality Self-Attention')
     
     parser.add_argument('--is_SPT', action='store_true', help='Shifted Patch Tokenization')
+
+    parser.add_argument('--is_T', action='store_true', help='Solo temperatura di LSA (ViT)')
+
+    parser.add_argument('--is_M', action='store_true', help='Solo maschera diagonale di LSA (ViT)')
 
     return parser
 
@@ -450,6 +454,12 @@ if __name__ == '__main__':
  
     if args.is_LSA:
         model_name += "-LSA"
+
+    if args.is_T:
+        model_name += "-T"
+
+    if args.is_M:
+        model_name += "-M"
         
     model_name += f"-{args.tag}-{args.dataset}-LR[{args.lr}]-Seed{args.seed}"
     save_path = os.path.join(os.getcwd(), 'save', model_name)
