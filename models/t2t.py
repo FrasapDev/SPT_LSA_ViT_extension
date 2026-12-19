@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 from torch import einsum
 
-from timm.models.layers import trunc_normal_
+from timm.layers import trunc_normal_
 import numpy as np
 from .SPT import PatchShifting
 
@@ -18,7 +18,7 @@ from .SPT import PatchShifting
 Take the standard Transformer as T2T Transformer
 """
 import torch.nn as nn
-from timm.models.layers import DropPath
+from timm.layers import DropPath
 
 """
 Borrow from timm(https://github.com/rwightman/pytorch-image-models)

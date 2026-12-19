@@ -1,3 +1,6 @@
 dataset/*
 tensorboard/*
 save/*
+.venv
+__pycache__/
+*.pyc
